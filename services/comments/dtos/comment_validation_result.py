@@ -1,5 +1,4 @@
 from models.enums.comment_status import CommentStatus
-from models.lead import LeadCreate
 
 
 class CommentValidationResult:
@@ -9,7 +8,7 @@ class CommentValidationResult:
         is_lead: bool,
         reason: str | None = None,
         model: str | None = None,
-        lead: LeadCreate | None = None,
+        lead: dict | None = None,
     ):
         self.status = status
         self.is_lead = is_lead
