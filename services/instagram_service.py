@@ -1,5 +1,3 @@
-import logging
-
 from scrapping.apify.apify_instagram_search import ApifyInstagramSearch
 from scrapping.apify.constants.defaults import DEFAULT_RESULTS_LIMIT
 from scrapping.apify.domain.results_type import ResultsType
@@ -10,9 +8,6 @@ from repositories.post_repository import PostRepository
 from services.comments.comment_processor import CommentProcessor
 from services.comments.comment_validator import CommentValidator
 from services.posts.reel_processor import ReelProcessor
-
-
-logger = logging.getLogger(__name__)
 
 
 class InstagramService:
@@ -45,18 +40,7 @@ class InstagramService:
         )
 
         saved_posts = []
-        eligible_reels = self.reel_processor.get_eligible_reels(
-            reels,
-            ai_batch_size=ai_batch_size,
-        )
-        failed_external_ids = self.reel_processor.last_failed_lead_ai_external_ids
-
-        if failed_external_ids:
-            logger.warning(
-                "Some reels could not be evaluated by lead AI providers and "
-                "will not be saved: external_ids=%s",
-                failed_external_ids,
-            )
+        eligible_reels = self.reel_processor.get_eligible_reels(reels)
 
         for reel in eligible_reels:
             post_to_create = self.reel_processor.map_reel_to_create_post(reel)
@@ -71,6 +55,7 @@ class InstagramService:
         try:
             comment_pages = self.instagram_scrapper.get_comments(media_id)
             saved_comments = []
+            raw_comments_to_process = []
 
             for raw_comment in self.comment_processor.iter_comments_from_pages(
                 comment_pages
@@ -78,8 +63,11 @@ class InstagramService:
                 if self.comment_validator.is_already_processed(raw_comment):
                     continue
 
-                validation = self.comment_validator.classify(raw_comment)
+                raw_comments_to_process.append(raw_comment)
 
+            validations = self.comment_validator.classify_batch(raw_comments_to_process)
+
+            for raw_comment, validation in zip(raw_comments_to_process, validations):
                 saved_comment = self.comment_processor.create_comment(
                     raw_comment,
                     post.id,
