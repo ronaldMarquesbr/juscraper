@@ -1,3 +1,5 @@
+import logging
+
 from scrapping.apify.apify_instagram_search import ApifyInstagramSearch
 from scrapping.apify.constants.defaults import DEFAULT_RESULTS_LIMIT
 from scrapping.apify.domain.results_type import ResultsType
@@ -8,6 +10,9 @@ from repositories.post_repository import PostRepository
 from services.comments.comment_processor import CommentProcessor
 from services.comments.comment_validator import CommentValidator
 from services.posts.reel_processor import ReelProcessor
+
+
+logger = logging.getLogger(__name__)
 
 
 class InstagramService:
@@ -27,7 +32,12 @@ class InstagramService:
         self.comment_validator = comment_validator
         self.comment_processor = comment_processor
 
-    def process_reels(self, hashtags, results_limit=DEFAULT_RESULTS_LIMIT):
+    def process_reels(
+        self,
+        hashtags,
+        results_limit=DEFAULT_RESULTS_LIMIT,
+        ai_batch_size=None,
+    ):
         reels = self.apify_search.get_posts_by_hashtags(
             hashtags,
             ResultsType.REELS,
@@ -35,11 +45,20 @@ class InstagramService:
         )
 
         saved_posts = []
+        eligible_reels = self.reel_processor.get_eligible_reels(
+            reels,
+            ai_batch_size=ai_batch_size,
+        )
+        failed_external_ids = self.reel_processor.last_failed_lead_ai_external_ids
 
-        for reel in reels:
-            if not self.reel_processor.is_reel_eligible(reel):
-                continue
+        if failed_external_ids:
+            logger.warning(
+                "Some reels could not be evaluated by lead AI providers and "
+                "will not be saved: external_ids=%s",
+                failed_external_ids,
+            )
 
+        for reel in eligible_reels:
             post_to_create = self.reel_processor.map_reel_to_create_post(reel)
             saved_post = self.post_repository.create(post_to_create)
             saved_posts.append(saved_post)
