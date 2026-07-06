@@ -43,8 +43,10 @@ def get_reel_text(reel: dict) -> str:
 
 def contains_forbidden_term(
     text: str,
-    forbidden_terms: tuple[str, ...] = FORBIDDEN_TERMS,
+    forbidden_terms: tuple[str, ...] | None = None,
 ) -> bool:
+    forbidden_terms = forbidden_terms if forbidden_terms is not None else FORBIDDEN_TERMS
+
     if not forbidden_terms:
         return False
 
@@ -66,7 +68,7 @@ def contains_forbidden_term(
 
 def passes_forbidden_terms_filter(
     reel: dict,
-    forbidden_terms: tuple[str, ...] = FORBIDDEN_TERMS,
+    forbidden_terms: tuple[str, ...] | None = None,
 ) -> bool:
     return not contains_forbidden_term(
         get_reel_text(reel),
@@ -76,7 +78,7 @@ def passes_forbidden_terms_filter(
 
 def filter_reels_by_forbidden_terms(
     reels: list[dict],
-    forbidden_terms: tuple[str, ...] = FORBIDDEN_TERMS,
+    forbidden_terms: tuple[str, ...] | None = None,
 ) -> list[dict]:
     return [
         reel

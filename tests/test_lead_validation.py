@@ -17,4 +17,7 @@ def test_forbidden_terms_filter_is_case_and_accent_insensitive():
     )
 
     assert [reel["id"] for reel in filtered_reels] == ["1", "3"]
-    assert contains_forbidden_term("AÇÃO PREVIDENCIÁRIA", ("previdenciaria",))
+    assert contains_forbidden_term(
+        "A\u00c7\u00c3O PREVIDENCI\u00c1RIA",
+        ("previdenciaria",),
+    )
