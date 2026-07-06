@@ -4,12 +4,12 @@ import logging
 import pytest
 
 from services.posts.lead_ai_validator import (
+    CommentLeadCandidate,
     LeadAIProvider,
     LeadAIProviderError,
     LeadAIProviderConfigurationError,
     LeadAIProviderQuotaError,
-    LeadCandidate,
-    LeadPotentialAssessment,
+    CommentLeadAssessment,
     OpenRouterLeadAIProvider,
     RotatingLeadAIValidator,
     parse_assessments,
@@ -40,7 +40,7 @@ class FakeProvider(LeadAIProvider):
 
         if action == "success":
             return [
-                LeadPotentialAssessment(
+                CommentLeadAssessment(
                     external_id=candidate.external_id,
                     is_potential_lead=True,
                 )
@@ -50,12 +50,11 @@ class FakeProvider(LeadAIProvider):
         raise AssertionError(f"Unknown fake action: {action}")
 
 
-def reel(reel_id):
+def comment(comment_id):
     return {
-        "id": reel_id,
-        "caption": f"conteudo {reel_id}",
-        "url": f"https://example.com/{reel_id}",
-        "ownerUsername": "advogado",
+        "pk": comment_id,
+        "text": f"comentario juridico {comment_id}",
+        "user": {"username": "usuario"},
     }
 
 
@@ -64,7 +63,7 @@ def test_rotates_to_next_provider_after_quota_error():
     second_provider = FakeProvider("groq", ["success"])
     validator = RotatingLeadAIValidator([first_provider, second_provider])
 
-    assessments = validator.evaluate_reels([reel("1")], batch_size=1)
+    assessments = validator.evaluate_comments([comment("1")], batch_size=1)
 
     assert assessments == {"1": True}
     assert first_provider.calls == 1
@@ -81,8 +80,8 @@ def test_failed_batch_is_conservative_and_preserves_previous_results(caplog):
     )
 
     with caplog.at_level(logging.ERROR):
-        assessments = validator.evaluate_reels(
-            [reel("1"), reel("2")],
+        assessments = validator.evaluate_comments(
+            [comment("1"), comment("2")],
             batch_size=1,
         )
 
@@ -104,15 +103,15 @@ def test_recurring_provider_is_retried_after_cooldown():
         time_provider=time_provider,
     )
 
-    assert validator.evaluate_reels([reel("1")]) == {}
+    assert validator.evaluate_comments([comment("1")]) == {}
     assert provider.calls == 1
 
     current_time = 1005
-    assert validator.evaluate_reels([reel("2")]) == {}
+    assert validator.evaluate_comments([comment("2")]) == {}
     assert provider.calls == 1
 
     current_time = 1011
-    assert validator.evaluate_reels([reel("3")]) == {"3": True}
+    assert validator.evaluate_comments([comment("3")]) == {"3": True}
     assert provider.calls == 2
 
 
@@ -129,19 +128,25 @@ def test_one_time_credit_provider_remains_exhausted_after_cooldown():
         time_provider=time_provider,
     )
 
-    assert validator.evaluate_reels([reel("1")]) == {}
+    assert validator.evaluate_comments([comment("1")]) == {}
     assert provider.calls == 1
 
     current_time = 2000
-    assert validator.evaluate_reels([reel("2")]) == {}
+    assert validator.evaluate_comments([comment("2")]) == {}
     assert provider.calls == 1
 
 
 def test_parse_assessments_handles_markdown_json_fence():
-    candidates = [LeadCandidate(external_id="1", text="teste")]
+    candidates = [CommentLeadCandidate(external_id="1", text="teste")]
     raw_text = """
 ```json
-[{"id": "1", "is_potential_lead": true, "reason": "tema juridico"}]
+[{
+  "id": "1",
+  "is_potential_lead": true,
+  "reason": "tema juridico",
+  "category": "CONSUMER",
+  "problem_description": "Produto comprado veio com defeito."
+}]
 ```
 """
 
@@ -150,10 +155,12 @@ def test_parse_assessments_handles_markdown_json_fence():
     assert assessments[0].external_id == "1"
     assert assessments[0].is_potential_lead is True
     assert assessments[0].reason == "tema juridico"
+    assert assessments[0].category == "CONSUMER"
+    assert assessments[0].problem_description == "Produto comprado veio com defeito."
 
 
 def test_parse_assessments_logs_invalid_json(caplog):
-    candidates = [LeadCandidate(external_id="1", text="teste")]
+    candidates = [CommentLeadCandidate(external_id="1", text="teste")]
 
     with caplog.at_level(logging.WARNING):
         with pytest.raises(json.JSONDecodeError):
@@ -172,6 +179,8 @@ def test_openrouter_model_unavailable_is_configuration_error(caplog):
 
     with caplog.at_level(logging.ERROR):
         with pytest.raises(LeadAIProviderConfigurationError):
-            provider.evaluate_batch([LeadCandidate(external_id="1", text="teste")])
+            provider.evaluate_batch(
+                [CommentLeadCandidate(external_id="1", text="teste")]
+            )
 
     assert "model or route is unavailable" in caplog.text

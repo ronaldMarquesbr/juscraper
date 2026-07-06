@@ -5,13 +5,12 @@ import time
 from dataclasses import dataclass
 from typing import Any, Callable
 
+from models.enums.lead_category import LeadCategory
+
 try:
     import requests
 except ImportError:
     requests = None
-
-from services.posts.lead_validation import get_reel_text
-
 
 logger = logging.getLogger(__name__)
 
@@ -38,18 +37,23 @@ MODEL_UNAVAILABLE_ERROR_TERMS = (
 
 
 @dataclass(frozen=True)
-class LeadCandidate:
+class CommentLeadCandidate:
     external_id: str
     text: str
-    url: str | None = None
     author_username: str | None = None
 
 
 @dataclass(frozen=True)
-class LeadPotentialAssessment:
+class CommentLeadAssessment:
     external_id: str
     is_potential_lead: bool
     reason: str | None = None
+    category: str | None = None
+    problem_description: str | None = None
+
+
+LeadCandidate = CommentLeadCandidate
+LeadPotentialAssessment = CommentLeadAssessment
 
 
 class LeadAIProviderError(Exception):
@@ -73,8 +77,8 @@ class LeadAIProvider:
 
     def evaluate_batch(
         self,
-        candidates: list[LeadCandidate],
-    ) -> list[LeadPotentialAssessment]:
+        candidates: list[CommentLeadCandidate],
+    ) -> list[CommentLeadAssessment]:
         raise NotImplementedError
 
     def _post_json(
@@ -122,8 +126,8 @@ class GeminiLeadAIProvider(LeadAIProvider):
 
     def evaluate_batch(
         self,
-        candidates: list[LeadCandidate],
-    ) -> list[LeadPotentialAssessment]:
+        candidates: list[CommentLeadCandidate],
+    ) -> list[CommentLeadAssessment]:
         url = (
             "https://generativelanguage.googleapis.com/v1beta/models/"
             f"{self.model}:generateContent"
@@ -160,8 +164,8 @@ class OpenAILeadAIProvider(LeadAIProvider):
 
     def evaluate_batch(
         self,
-        candidates: list[LeadCandidate],
-    ) -> list[LeadPotentialAssessment]:
+        candidates: list[CommentLeadCandidate],
+    ) -> list[CommentLeadAssessment]:
         payload = {
             "model": self.model,
             "input": [
@@ -196,8 +200,8 @@ class AnthropicLeadAIProvider(LeadAIProvider):
 
     def evaluate_batch(
         self,
-        candidates: list[LeadCandidate],
-    ) -> list[LeadPotentialAssessment]:
+        candidates: list[CommentLeadCandidate],
+    ) -> list[CommentLeadAssessment]:
         payload = {
             "model": self.model,
             "max_tokens": 2000,
@@ -237,8 +241,8 @@ class GroqLeadAIProvider(LeadAIProvider):
 
     def evaluate_batch(
         self,
-        candidates: list[LeadCandidate],
-    ) -> list[LeadPotentialAssessment]:
+        candidates: list[CommentLeadCandidate],
+    ) -> list[CommentLeadAssessment]:
         response = self._post_json(
             "https://api.groq.com/openai/v1/chat/completions",
             build_chat_completion_payload(self.model, candidates),
@@ -259,8 +263,8 @@ class OpenRouterLeadAIProvider(LeadAIProvider):
 
     def evaluate_batch(
         self,
-        candidates: list[LeadCandidate],
-    ) -> list[LeadPotentialAssessment]:
+        candidates: list[CommentLeadCandidate],
+    ) -> list[CommentLeadAssessment]:
         try:
             response = self._post_json(
                 "https://openrouter.ai/api/v1/chat/completions",
@@ -321,40 +325,64 @@ class RotatingLeadAIValidator:
             quota_cooldown_seconds_by_provider=cooldowns,
         )
 
-    def filter_potential_leads(
+    def filter_potential_comments(
         self,
-        reels: list[dict],
+        comments: list[dict],
         batch_size: int = DEFAULT_LEAD_AI_BATCH_SIZE,
     ) -> list[dict]:
-        if not reels:
+        if not comments:
             self.last_failed_external_ids = []
             return []
 
         if not self.providers:
-            self.last_failed_external_ids = [str(reel["id"]) for reel in reels]
+            self.last_failed_external_ids = [
+                get_comment_external_id(comment) for comment in comments
+            ]
             return []
 
-        assessments_by_external_id = self.evaluate_reels(
-            reels,
+        assessments_by_external_id = self.evaluate_comments(
+            comments,
             batch_size=batch_size,
         )
 
         return [
-            reel
-            for reel in reels
-            if assessments_by_external_id.get(str(reel["id"]), False)
+            comment
+            for comment in comments
+            if assessments_by_external_id.get(get_comment_external_id(comment), False)
         ]
 
-    def evaluate_reels(
+    def filter_potential_leads(
         self,
-        reels: list[dict],
+        comments: list[dict],
+        batch_size: int = DEFAULT_LEAD_AI_BATCH_SIZE,
+    ) -> list[dict]:
+        return self.filter_potential_comments(comments, batch_size=batch_size)
+
+    def evaluate_comments(
+        self,
+        comments: list[dict],
         batch_size: int = DEFAULT_LEAD_AI_BATCH_SIZE,
     ) -> dict[str, bool]:
-        assessments_by_external_id: dict[str, bool] = {}
+        assessments_by_external_id = self.assess_comments(
+            comments,
+            batch_size=batch_size,
+        )
+
+        return {
+            external_id: assessment.is_potential_lead
+            for external_id, assessment in assessments_by_external_id.items()
+        }
+
+    def assess_comments(
+        self,
+        comments: list[dict],
+        batch_size: int = DEFAULT_LEAD_AI_BATCH_SIZE,
+    ) -> dict[str, CommentLeadAssessment]:
+        assessments_by_external_id: dict[str, CommentLeadAssessment] = {}
         self.last_failed_external_ids = []
 
-        for batch in chunk_list(reels, batch_size):
-            candidates = [build_candidate(reel) for reel in batch]
+        for batch in chunk_list(comments, batch_size):
+            candidates = [build_candidate(comment) for comment in batch]
 
             try:
                 assessments = self._evaluate_batch_with_rotation(candidates)
@@ -362,23 +390,28 @@ class RotatingLeadAIValidator:
                 failed_ids = [candidate.external_id for candidate in candidates]
                 self.last_failed_external_ids.extend(failed_ids)
                 logger.error(
-                    "Lead AI batch failed in all providers; treating reels "
+                    "Lead AI batch failed in all providers; treating comments "
                     "as not approved: external_ids=%s",
                     failed_ids,
                 )
                 continue
 
             for assessment in assessments:
-                assessments_by_external_id[assessment.external_id] = (
-                    assessment.is_potential_lead
-                )
+                assessments_by_external_id[assessment.external_id] = assessment
 
         return assessments_by_external_id
 
+    def evaluate_reels(
+        self,
+        comments: list[dict],
+        batch_size: int = DEFAULT_LEAD_AI_BATCH_SIZE,
+    ) -> dict[str, bool]:
+        return self.evaluate_comments(comments, batch_size=batch_size)
+
     def _evaluate_batch_with_rotation(
         self,
-        candidates: list[LeadCandidate],
-    ) -> list[LeadPotentialAssessment]:
+        candidates: list[CommentLeadCandidate],
+    ) -> list[CommentLeadAssessment]:
         attempts = 0
         provider_count = len(self.providers)
         last_error: Exception | None = None
@@ -470,39 +503,52 @@ class RotatingLeadAIValidator:
 
 
 LEAD_ASSESSMENT_SYSTEM_PROMPT = """
-Voce avalia se posts/reels de Instagram podem gerar leads juridicos.
-Um lead potencial e um conteudo em que os comentarios podem revelar pessoas
-com problema juridico real ou duvida concreta que possa virar atendimento.
+Voce avalia comentarios de usuarios no Instagram para identificar leads juridicos.
+Um lead potencial e um comentario em que a pessoa relata um problema juridico real
+ou faz uma duvida concreta que possa virar atendimento.
+Ignore elogios vazios, comentarios como "lindo", "top", "amei", marcacoes de
+amigos, emojis soltos, piadas sem pedido de ajuda e comentarios sem contexto.
+Quando marcar is_potential_lead=true, retorne tambem category com exatamente um
+dos valores validos informados e problem_description como um resumo objetivo em
+portugues, com 1-2 frases, sem copiar literalmente o comentario.
 Responda apenas JSON valido, sem markdown.
 """.strip()
 
 
 def build_prompt(
-    candidates: list[LeadCandidate],
+    candidates: list[CommentLeadCandidate],
     include_system: bool = True,
 ) -> str:
+    valid_categories = ", ".join(category.value for category in LeadCategory)
     payload = [
         {
             "id": candidate.external_id,
             "author_username": candidate.author_username,
-            "url": candidate.url,
-            "text": candidate.text,
+            "comment_text": candidate.text,
         }
         for candidate in candidates
     ]
     instructions = """
-Para cada item, responda se ele tem potencial de lead juridico.
-Considere como positivo quando o tema tende a atrair relatos de problemas
-trabalhistas, previdenciarios, consumidor, familia ou outras demandas juridicas.
-Considere como negativo quando for entretenimento generico, meme, publicidade
-sem dor juridica clara, conteudo institucional sem problema pratico, ou assunto
-fora do contexto juridico.
+Para cada comentario, responda se ele parece ser um lead juridico.
+Considere positivo quando o usuario relata problema trabalhista, previdenciario,
+consumerista, familiar ou outra demanda juridica concreta, ou quando faz uma
+pergunta objetiva buscando orientacao juridica.
+Considere negativo quando for elogio, emoji, marcacao de amigos, brincadeira,
+comentario generico ou texto sem problema/demanda concreta.
+
+Categorias validas para leads: {valid_categories}.
 
 Formato obrigatorio:
 [
-  {"id": "123", "is_potential_lead": true, "reason": "motivo curto"}
+  {{
+    "id": "123",
+    "is_potential_lead": true,
+    "reason": "motivo curto",
+    "category": "EMPLOYMENT",
+    "problem_description": "Resumo objetivo do problema relatado."
+  }}
 ]
-""".strip()
+""".strip().format(valid_categories=valid_categories)
 
     sections = []
 
@@ -517,7 +563,7 @@ Formato obrigatorio:
 
 def build_chat_completion_payload(
     model: str,
-    candidates: list[LeadCandidate],
+    candidates: list[CommentLeadCandidate],
 ) -> dict[str, Any]:
     return {
         "model": model,
@@ -535,19 +581,48 @@ def build_chat_completion_payload(
     }
 
 
-def build_candidate(reel: dict) -> LeadCandidate:
-    return LeadCandidate(
-        external_id=str(reel["id"]),
-        text=get_reel_text(reel),
-        url=reel.get("url"),
-        author_username=reel.get("ownerUsername"),
+def build_candidate(comment: dict) -> CommentLeadCandidate:
+    return CommentLeadCandidate(
+        external_id=get_comment_external_id(comment),
+        text=get_comment_text(comment),
+        author_username=get_comment_author_username(comment),
     )
+
+
+def get_comment_external_id(comment: dict) -> str:
+    return str(comment.get("pk") or comment.get("id") or comment.get("media_id"))
+
+
+def get_comment_text(comment: dict) -> str:
+    text = comment.get("text")
+
+    if isinstance(text, str):
+        return text
+
+    return ""
+
+
+def get_comment_author_username(comment: dict) -> str | None:
+    user = comment.get("user")
+
+    if isinstance(user, dict):
+        username = user.get("username")
+
+        if isinstance(username, str):
+            return username
+
+    username = comment.get("author_username")
+
+    if isinstance(username, str):
+        return username
+
+    return None
 
 
 def parse_assessments(
     raw_text: str,
-    candidates: list[LeadCandidate],
-) -> list[LeadPotentialAssessment]:
+    candidates: list[CommentLeadCandidate],
+) -> list[CommentLeadAssessment]:
     try:
         data = json.loads(strip_json_code_fence(raw_text))
     except json.JSONDecodeError:
@@ -558,10 +633,12 @@ def parse_assessments(
         data = data.get("results", [])
 
     assessments_by_id = {
-        str(item.get("id")): LeadPotentialAssessment(
+        str(item.get("id")): CommentLeadAssessment(
             external_id=str(item.get("id")),
             is_potential_lead=bool(item.get("is_potential_lead")),
             reason=item.get("reason"),
+            category=item.get("category"),
+            problem_description=item.get("problem_description"),
         )
         for item in data
         if isinstance(item, dict) and item.get("id") is not None
@@ -570,7 +647,7 @@ def parse_assessments(
     return [
         assessments_by_id.get(
             candidate.external_id,
-            LeadPotentialAssessment(
+            CommentLeadAssessment(
                 external_id=candidate.external_id,
                 is_potential_lead=False,
                 reason="Missing AI assessment",
