@@ -53,7 +53,7 @@ class CommentProcessor:
     def _build_comment_to_create(self, raw_comment, post_id, status=None):
         comment_data = {
             "post_id": post_id,
-            "external_id": str(raw_comment["media_id"]),
+            "external_id": str(raw_comment["pk"]),
             "author_username": raw_comment["user"]["username"],
             "content": raw_comment["text"],
         }
