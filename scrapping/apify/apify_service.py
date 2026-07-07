@@ -11,7 +11,10 @@ class ApifyService:
             actor_identifier
         ).call(run_input=run_input)
 
-        dataset_id = actor_run["defaultDatasetId"]
+        if actor_run is None:
+            return []
+
+        dataset_id = actor_run.default_dataset_id
         dataset = self.client.dataset(dataset_id)
 
         return list(dataset.iterate_items())
