@@ -14,13 +14,11 @@ class CommentClassificationRepository:
     def create(self, classification: CommentClassificationCreate) -> CommentClassification:
         payload = model_to_insert_payload(classification)
 
-        query = (
+        response = (
             self.client.table(COMMENT_CLASSIFICATION_TABLE)
             .insert(payload)
             .select("*")
-            .single()
+            .execute()
         )
 
-        response = query.execute()
-
-        return CommentClassification.model_validate(response.data)
+        return CommentClassification.model_validate(response.data[0])

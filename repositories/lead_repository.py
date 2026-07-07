@@ -14,13 +14,11 @@ class LeadRepository:
     def create(self, lead: LeadCreate) -> Lead:
         payload = model_to_insert_payload(lead)
 
-        query = (
+        response = (
             self.client.table(LEAD_TABLE)
             .insert(payload)
             .select("*")
-            .single()
+            .execute()
         )
 
-        response = query.execute()
-
-        return Lead.model_validate(response.data)
+        return Lead.model_validate(response.data[0])

@@ -44,26 +44,22 @@ class CommentRepository:
     def create(self, comment: CommentCreate) -> Comment:
         payload = model_to_insert_payload(comment)
 
-        query = (
+        response = (
             self.client.table(COMMENT_TABLE)
             .insert(payload)
             .select("*")
-            .single()
+            .execute()
         )
 
-        response = query.execute()
-
-        return Comment.model_validate(response.data)
+        return Comment.model_validate(response.data[0])
 
     def update_status(self, comment_id: int, status: CommentStatus) -> Comment:
-        query = (
+        response = (
             self.client.table(COMMENT_TABLE)
             .update({"status": status})
             .eq("id", comment_id)
             .select("*")
-            .single()
+            .execute()
         )
 
-        response = query.execute()
-
-        return Comment.model_validate(response.data)
+        return Comment.model_validate(response.data[0])

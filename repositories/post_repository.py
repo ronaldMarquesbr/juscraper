@@ -27,16 +27,14 @@ class PostRepository:
     def create(self, post: PostCreate) -> Post:
         payload = model_to_insert_payload(post)
 
-        query = (
+        response = (
             self.client.table(POST_TABLE)
             .insert(payload)
             .select("*")
-            .single()
+            .execute()
         )
 
-        response = query.execute()
-
-        return Post.model_validate(response.data)
+        return Post.model_validate(response.data[0])
 
     def find_by_external_id(self, external_id: str) -> Post | None:
         query = (
@@ -54,14 +52,12 @@ class PostRepository:
         return Post.model_validate(response.data)
 
     def update_status(self, post_id: int, status: PostStatus) -> Post:
-        query = (
+        response = (
             self.client.table(POST_TABLE)
             .update({"status": status})
             .eq("id", post_id)
             .select("*")
-            .single()
+            .execute()
         )
 
-        response = query.execute()
-
-        return Post.model_validate(response.data)
+        return Post.model_validate(response.data[0])
