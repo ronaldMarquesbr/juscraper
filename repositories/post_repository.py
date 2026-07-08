@@ -51,6 +51,26 @@ class PostRepository:
 
         return Post.model_validate(response.data)
 
+    def list_processable(self, limit=None):
+        statuses = [
+            status.value
+            for status in PostStatus
+            if PostStatus.is_processable(status)
+        ]
+        query = (
+            self.client.table(POST_TABLE)
+            .select("*")
+            .in_("status", statuses)
+            .order("created_at")
+        )
+
+        if limit:
+            query = query.limit(limit)
+
+        response = query.execute()
+
+        return [Post.model_validate(post) for post in response.data]
+
     def update_status(self, post_id: int, status: PostStatus) -> Post:
         response = (
             self.client.table(POST_TABLE)

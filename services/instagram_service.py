@@ -1,3 +1,5 @@
+import logging
+
 from scrapping.apify.apify_instagram_search import ApifyInstagramSearch
 from scrapping.apify.constants.defaults import DEFAULT_RESULTS_LIMIT
 from scrapping.apify.domain.results_type import ResultsType
@@ -8,6 +10,9 @@ from repositories.post_repository import PostRepository
 from services.comments.comment_processor import CommentProcessor
 from services.comments.comment_validator import CommentValidator
 from services.posts.reel_processor import ReelProcessor
+
+
+logger = logging.getLogger(__name__)
 
 
 class InstagramService:
@@ -87,3 +92,32 @@ class InstagramService:
         except Exception:
             self.post_repository.update_status(post.id, PostStatus.FAILED)
             raise
+
+    def process_pending_comments(self, limit=None):
+        posts = self.post_repository.list_processable(limit=limit)
+        results = []
+
+        for post in posts:
+            try:
+                saved_comments = self.process_post_comments(post.external_id)
+                results.append(
+                    {
+                        "post_id": post.id,
+                        "comments": len(saved_comments),
+                        "error": None,
+                    }
+                )
+            except Exception as exc:
+                logger.exception(
+                    "Failed to process comments for post=%s",
+                    post.external_id,
+                )
+                results.append(
+                    {
+                        "post_id": post.id,
+                        "comments": 0,
+                        "error": str(exc),
+                    }
+                )
+
+        return results

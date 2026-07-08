@@ -3,10 +3,12 @@ import logging
 
 from dotenv import load_dotenv
 
+from jobs.process_comments import run_process_comments_job
 from jobs.process_reels import run_process_reels_job
 
 
 RUN_NOW_JOBS = {
+    "process_comments": run_process_comments_job,
     "process_reels": run_process_reels_job,
 }
 
