@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="dashboard-grid">
+  <article class="metric-card">
+    <span>Total de leads</span>
+    <strong>{{ total_leads }}</strong>
+  </article>
+
+  <article class="metric-card warning-card">
+    <span>Leads novos</span>
+    <strong>{{ new_leads }}</strong>
+  </article>
+
+  <article class="metric-card info-card">
+    <span>Aguardando IA</span>
+    <strong>{{ pending_ai_leads }}</strong>
+  </article>
+
+  <article class="metric-card success-card">
+    <span>Enviados WhatsApp</span>
+    <strong>{{ sent_leads }}</strong>
+  </article>
+
+  <article class="metric-card muted-card">
+    <span>Descartados</span>
+    <strong>{{ discarded_leads }}</strong>
+  </article>
+
+  <article class="metric-card">
+    <span>Advogados ativos</span>
+    <strong>{{ active_lawyers }}</strong>
+  </article>
+</section>
+
+<section class="content-grid">
+  <article class="card">
+    <div class="section-title">
+      <div>
+        <h2>Últimos leads</h2>
+        <p>Leads mais recentes registrados no sistema.</p>
+      </div>
+
+      <a href="/leads" class="button small">Ver todos</a>
+    </div>
+
+    {% if recent_leads %}
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Instagram</th>
+            <th>Categoria</th>
+            <th>Status</th>
+            <th>Detalhes</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          {% for lead in recent_leads %}
+            <tr>
+              <td>#{{ lead.get("id") }}</td>
+              <td>
+                {% if lead.get("username") %}
+                  @{{ lead.get("username") }}
+                {% else %}
+                  -
+                {% endif %}
+              </td>
+              <td>{{ lead.get("category") or "-" }}</td>
+              <td>
+                {% set status = lead.get("status") %}
+                {% if status == "NEW" %}
+                  <span class="badge warning-badge">Novo</span>
+                {% elif status == "PENDING_AI" %}
+                  <span class="badge info-badge">Aguardando IA</span>
+                {% elif status == "SENT" %}
+                  <span class="badge success">Enviado</span>
+                {% elif status == "DISCARDED" %}
+                  <span class="badge muted">Descartado</span>
+                {% else %}
+                  <span class="badge muted">{{ status or "-" }}</span>
+                {% endif %}
+              </td>
+              <td>
+                <a class="button small" href="/leads/{{ lead.get('id') }}">Ver detalhes</a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <div class="empty">
+        <h2>Nenhum lead encontrado</h2>
+        <p>Quando o Juscraper identificar leads, eles aparecerão aqui.</p>
+      </div>
+    {% endif %}
+  </article>
+
+  <article class="card flow-card">
+    <h2>Fluxo do sistema</h2>
+
+    <div class="flow-step">
+      <strong>1. Captura</strong>
+      <span>O Juscraper busca reels e comentários.</span>
+    </div>
+
+    <div class="flow-step">
+      <strong>2. Classificação</strong>
+      <span>A IA identifica possíveis leads jurídicos.</span>
+    </div>
+
+    <div class="flow-step">
+      <strong>3. Registro</strong>
+      <span>O lead é salvo no Supabase com status NEW.</span>
+    </div>
+
+    <div class="flow-step">
+      <strong>4. Notificação</strong>
+      <span>O n8n Cloud envia o alerta pelo WhatsApp.</span>
+    </div>
+
+    <div class="flow-step">
+      <strong>5. Acompanhamento</strong>
+      <span>A equipe revisa e atribui o lead a um advogado.</span>
+    </div>
+  </article>
+</section>
+{% endblock %}

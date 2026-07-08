@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>{{ title or "Login | Juscraper" }}</title>
+  <link rel="stylesheet" href="/static/styles.css?v=3" />
+</head>
+<body class="login-page">
+  <main class="login-wrapper">
+    <section class="login-card">
+      <div class="login-brand">
+        <h1>Juscraper</h1>
+        <p>Gestão inteligente de leads jurídicos</p>
+      </div>
+
+      {% if error %}
+        <div class="alert-error">
+          {{ error }}
+        </div>
+      {% endif %}
+
+      <form method="post" action="/login">
+        <label>
+          E-mail
+          <input
+            type="email"
+            name="username"
+            required
+            placeholder="Digite seu e-mail"
+            autofocus
+          />
+        </label>
+
+        <label>
+          Senha
+          <input
+            type="password"
+            name="password"
+            required
+            placeholder="Digite sua senha"
+          />
+        </label>
+
+        <button class="button primary login-button" type="submit">
+          Entrar
+        </button>
+      </form>
+
+      <p class="login-hint">
+        Acesso restrito à equipe do projeto.
+      </p>
+    </section>
+  </main>
+</body>
+</html>

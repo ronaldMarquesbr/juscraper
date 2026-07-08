@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="page-header">
+  <div>
+    <h2>{{ page_title }}</h2>
+    <p>{{ page_subtitle or "Preencha os dados do advogado." }}</p>
+  </div>
+
+  <a class="button" href="/lawyers">Voltar</a>
+</section>
+
+<section class="card form-card">
+  <form method="post" action="{{ action }}">
+    <label>
+      Nome
+      <input
+        type="text"
+        name="name"
+        required
+        value="{{ lawyer.name if lawyer else '' }}"
+        placeholder="Ex: Dra. Ana Souza"
+      />
+    </label>
+
+    <label>
+      E-mail
+      <input
+        type="email"
+        name="email"
+        required
+        value="{{ lawyer.email if lawyer else '' }}"
+        placeholder="ana@email.com"
+      />
+    </label>
+
+    <label>
+      WhatsApp / telefone
+      <input
+        type="text"
+        name="phone_number"
+        required
+        value="{{ lawyer.phone_number if lawyer else '' }}"
+        placeholder="5591999999999"
+      />
+    </label>
+
+    <label>
+      Especialidade
+      <select name="specialty">
+        {% set selected = lawyer.specialty if lawyer else '' %}
+
+        <option value="">Selecione</option>
+        <option value="EMPLOYMENT" {% if selected == "EMPLOYMENT" %}selected{% endif %}>Trabalhista</option>
+        <option value="CONSUMER" {% if selected == "CONSUMER" %}selected{% endif %}>Consumidor</option>
+        <option value="FAMILY" {% if selected == "FAMILY" %}selected{% endif %}>Família</option>
+        <option value="SOCIAL_SECURITY" {% if selected == "SOCIAL_SECURITY" %}selected{% endif %}>Previdenciário</option>
+        <option value="CIVIL" {% if selected == "CIVIL" %}selected{% endif %}>Cível</option>
+      </select>
+    </label>
+
+    <label class="checkbox">
+      <input
+        type="checkbox"
+        name="active"
+        {% if lawyer is none or lawyer.active %}checked{% endif %}
+      />
+      Advogado ativo
+    </label>
+
+    <div class="form-actions">
+      <button class="button primary" type="submit">Salvar</button>
+      <a class="button" href="/lawyers">Cancelar</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

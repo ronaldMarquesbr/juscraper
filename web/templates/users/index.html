@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+
+{% block content %}
+{% if error %}
+  <div class="alert-error page-alert">
+    {{ error }}
+  </div>
+{% endif %}
+
+<section class="card form-card users-form-card">
+  <h2>Novo usuário</h2>
+
+  <form method="post" action="/users">
+    <label>
+      Nome
+      <input type="text" name="name" required placeholder="Ex: Matheus Lima" />
+    </label>
+
+    <label>
+      E-mail
+      <input type="email" name="email" required placeholder="usuario@email.com" />
+    </label>
+
+    <label>
+      Senha
+      <input type="password" name="password" required placeholder="Senha do usuário" />
+    </label>
+
+    <label>
+      Perfil
+      <select name="role">
+        <option value="ADMIN">Administrador</option>
+        <option value="LAWYER">Advogado</option>
+      </select>
+    </label>
+
+    <label>
+      Advogado vinculado
+      <select name="lawyer_id">
+        <option value="">Nenhum</option>
+        {% for lawyer in lawyers %}
+          <option value="{{ lawyer.id }}">{{ lawyer.name }} - {{ lawyer.specialty or "-" }}</option>
+        {% endfor %}
+      </select>
+    </label>
+
+    <label class="checkbox">
+      <input type="checkbox" name="active" checked />
+      Usuário ativo
+    </label>
+
+    <div class="form-actions">
+      <button class="button primary" type="submit">Criar usuário</button>
+    </div>
+  </form>
+</section>
+
+<section class="card">
+  {% if users %}
+    <table>
+      <thead>
+        <tr>
+          <th>Nome</th>
+          <th>E-mail</th>
+          <th>Perfil</th>
+          <th>Advogado vinculado</th>
+          <th>Status</th>
+          <th>Criado em</th>
+          <th class="actions">Ações</th>
+        </tr>
+      </thead>
+
+      <tbody>
+        {% for user in users %}
+          <tr>
+            <td>{{ user.get("name") }}</td>
+            <td>{{ user.get("email") }}</td>
+            <td>{{ user.get("role") }}</td>
+            <td>
+              {% if user.get("lawyer_id") %}
+                {{ lawyers_by_id.get(user.get("lawyer_id"), "Advogado não encontrado") }}
+              {% else %}
+                -
+              {% endif %}
+            </td>
+            <td>
+              {% if user.get("active") %}
+                <span class="badge success">Ativo</span>
+              {% else %}
+                <span class="badge muted">Inativo</span>
+              {% endif %}
+            </td>
+            <td>{{ user.get("created_at") or "-" }}</td>
+            <td class="actions">
+              {% if user.get("active") %}
+                <form method="post" action="/users/{{ user.get('id') }}/deactivate">
+                  <button class="button small warning" type="submit">Inativar</button>
+                </form>
+              {% else %}
+                <form method="post" action="/users/{{ user.get('id') }}/activate">
+                  <button class="button small success-button" type="submit">Ativar</button>
+                </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <div class="empty">
+      <h2>Nenhum usuário cadastrado</h2>
+      <p>Crie o primeiro usuário administrador pelo script ou por esta tela.</p>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

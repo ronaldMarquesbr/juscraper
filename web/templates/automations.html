@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="card">
+  <h2>Automações</h2>
+  <p>Resumo das integrações externas do projeto.</p>
+
+  <div class="automation-list">
+    <div class="automation-item">
+      <strong>Supabase</strong>
+      <span>Banco de dados online do projeto.</span>
+      <span class="badge success">Configurado</span>
+    </div>
+
+    <div class="automation-item">
+      <strong>n8n Cloud</strong>
+      <span>Busca leads NEW no Supabase e envia alerta pelo WhatsApp.</span>
+      <span class="badge success">Configurado</span>
+    </div>
+
+    <div class="automation-item">
+      <strong>WhatsApp Cloud API</strong>
+      <span>Envio de alertas para a equipe ou advogados.</span>
+      <span class="badge success">Configurado</span>
+    </div>
+
+    <div class="automation-item">
+      <strong>Juscraper Jobs</strong>
+      <span>Processa reels, comentários e cria leads no banco.</span>
+      <span class="badge warning-badge">Ambiente local</span>
+    </div>
+  </div>
+</section>
+
+<section class="card mt-card">
+  <h2>Fluxo recomendado de envio</h2>
+  <p>
+    Para envio por advogado, o n8n deve buscar os registros da tabela
+    <strong>lead_lawyer</strong>, localizar o advogado na tabela
+    <strong>lawyer</strong> e usar o campo <strong>phone_number</strong>
+    como destinatário do WhatsApp.
+  </p>
+</section>
+{% endblock %}

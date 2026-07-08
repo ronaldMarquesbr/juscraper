@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="card filters-card">
+  <form method="get" action="/leads" class="filters">
+    <label>
+      Status
+      <select name="status">
+        <option value="">Todos</option>
+        {% for item in statuses %}
+          <option value="{{ item }}" {% if selected_status == item %}selected{% endif %}>
+            {{ item }}
+          </option>
+        {% endfor %}
+      </select>
+    </label>
+
+    <label>
+      Categoria
+      <select name="category">
+        <option value="">Todas</option>
+        {% for item in categories %}
+          <option value="{{ item }}" {% if selected_category == item %}selected{% endif %}>
+            {{ item }}
+          </option>
+        {% endfor %}
+      </select>
+    </label>
+
+    <div class="filter-actions">
+      <button class="button primary" type="submit">Filtrar</button>
+      <a class="button" href="/leads">Limpar</a>
+    </div>
+  </form>
+</section>
+
+<section class="card">
+  {% if leads %}
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Nome</th>
+          <th>Instagram</th>
+          <th>Categoria</th>
+          <th>Status</th>
+          <th>Origem</th>
+          <th>Descrição</th>
+          <th>Ações</th>
+        </tr>
+      </thead>
+
+      <tbody>
+        {% for lead in leads %}
+          <tr>
+            <td>#{{ lead.get("id") }}</td>
+
+            <td>{{ lead.get("name") or "Não informado" }}</td>
+
+            <td>
+              {% if lead.get("username") %}
+                @{{ lead.get("username") }}
+              {% else %}
+                -
+              {% endif %}
+            </td>
+
+            <td>{{ lead.get("category") or "-" }}</td>
+
+            <td>
+              {% set current_status = lead.get("status") %}
+
+              {% if current_status == "NEW" %}
+                <span class="badge warning-badge">Novo</span>
+              {% elif current_status == "PENDING_AI" %}
+                <span class="badge info-badge">Aguardando IA</span>
+              {% elif current_status == "SENT" %}
+                <span class="badge success">Enviado</span>
+              {% elif current_status == "DISCARDED" %}
+                <span class="badge muted">Descartado</span>
+              {% else %}
+                <span class="badge muted">{{ current_status or "-" }}</span>
+              {% endif %}
+            </td>
+
+            <td>
+              {% if lead.get("comment_id") %}
+                <span class="badge success">Comentário real</span>
+              {% else %}
+                <span class="badge muted">Manual/Teste</span>
+              {% endif %}
+            </td>
+
+            <td class="description-cell">
+              {{ lead.get("problem_description") or "-" }}
+            </td>
+
+            <td class="actions">
+              <a class="button small" href="/leads/{{ lead.get('id') }}">Ver detalhes</a>
+
+              <form method="post" action="/leads/{{ lead.get('id') }}/status">
+                <input type="hidden" name="status" value="DISCARDED" />
+                <button class="button small danger" type="submit">Descartar</button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <div class="empty">
+      <h2>Nenhum lead encontrado</h2>
+      <p>Quando o Juscraper identificar leads, eles aparecerão nesta tela.</p>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

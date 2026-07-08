@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>{{ title or "Juscraper" }}</title>
+  <link rel="stylesheet" href="/static/styles.css?v=3" />
+</head>
+<body class="app-layout">
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <strong>Juscraper</strong>
+      <span>Leads jurídicos</span>
+    </div>
+
+    <nav class="sidebar-nav">
+      <a href="/dashboard" class="{% if request.url.path == '/dashboard' %}active{% endif %}">
+        Dashboard
+      </a>
+
+      <a href="/leads" class="{% if request.url.path.startswith('/leads') %}active{% endif %}">
+        Leads
+      </a>
+
+      {% if current_user and current_user.role == "ADMIN" %}
+        <a href="/lawyers" class="{% if request.url.path.startswith('/lawyers') %}active{% endif %}">
+          Advogados
+        </a>
+
+        <a href="/users" class="{% if request.url.path.startswith('/users') %}active{% endif %}">
+          Usuários
+        </a>
+      {% endif %}
+
+      <a href="/automations" class="{% if request.url.path.startswith('/automations') %}active{% endif %}">
+        Automações
+      </a>
+    </nav>
+
+    <form method="post" action="/logout" class="sidebar-logout">
+      <button type="submit">Sair</button>
+    </form>
+  </aside>
+
+  <div class="main-area">
+    <header class="page-topbar">
+      <div>
+        <h1>{{ page_title or "Painel" }}</h1>
+        <p>{{ page_subtitle or "Gestão de leads jurídicos" }}</p>
+      </div>
+
+      {% if current_user %}
+        <div class="user-chip">
+          <strong>{{ current_user.name or current_user.email }}</strong>
+          <span>{{ current_user.role }}</span>
+        </div>
+      {% endif %}
+    </header>
+
+    <main class="container">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</body>
+</html>

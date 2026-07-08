@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="page-header">
+  <div>
+    <h2>Advogados cadastrados</h2>
+    <p>Gerencie os profissionais que podem receber leads.</p>
+  </div>
+
+  <a class="button primary" href="/lawyers/new">Novo advogado</a>
+</section>
+
+<section class="card">
+  {% if lawyers %}
+    <table>
+      <thead>
+        <tr>
+          <th>Nome</th>
+          <th>E-mail</th>
+          <th>Telefone</th>
+          <th>Especialidade</th>
+          <th>Status</th>
+          <th class="actions">Ações</th>
+        </tr>
+      </thead>
+
+      <tbody>
+        {% for lawyer in lawyers %}
+          <tr>
+            <td>{{ lawyer.name }}</td>
+            <td>{{ lawyer.email }}</td>
+            <td>{{ lawyer.phone_number }}</td>
+            <td>{{ lawyer.specialty or "-" }}</td>
+            <td>
+              {% if lawyer.active %}
+                <span class="badge success">Ativo</span>
+              {% else %}
+                <span class="badge muted">Inativo</span>
+              {% endif %}
+            </td>
+            <td class="actions">
+              <a class="button small" href="/lawyers/{{ lawyer.id }}/edit">Editar</a>
+
+              {% if lawyer.active %}
+                <form method="post" action="/lawyers/{{ lawyer.id }}/deactivate">
+                  <button class="button small warning" type="submit">Inativar</button>
+                </form>
+              {% else %}
+                <form method="post" action="/lawyers/{{ lawyer.id }}/activate">
+                  <button class="button small success-button" type="submit">Ativar</button>
+                </form>
+              {% endif %}
+
+              <form method="post" action="/lawyers/{{ lawyer.id }}/delete">
+                <button class="button small danger" type="submit">Excluir</button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <div class="empty">
+      <h2>Nenhum advogado cadastrado</h2>
+      <p>Cadastre o primeiro advogado para começar a distribuir leads.</p>
+      <a class="button primary" href="/lawyers/new">Cadastrar advogado</a>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

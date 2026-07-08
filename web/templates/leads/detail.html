@@ -1,0 +1,280 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="detail-grid">
+  <article class="card">
+    <div class="section-title">
+      <div>
+        <h2>Dados do lead</h2>
+        <p>Informações principais do possível cliente.</p>
+      </div>
+
+      <a href="/leads" class="button small">Voltar</a>
+    </div>
+
+    <div class="detail-list">
+      <div>
+        <span>ID</span>
+        <strong>#{{ lead.get("id") }}</strong>
+      </div>
+
+      <div>
+        <span>Instagram do lead</span>
+        <strong>
+          {% if lead.get("username") %}
+            @{{ lead.get("username") }}
+          {% else %}
+            Não informado
+          {% endif %}
+        </strong>
+      </div>
+
+      <div>
+        <span>Nome</span>
+        <strong>{{ lead.get("name") or "Não informado" }}</strong>
+      </div>
+
+      <div>
+        <span>Categoria</span>
+        <strong>{{ lead.get("category") or "-" }}</strong>
+      </div>
+
+      <div>
+        <span>Status</span>
+        <strong>{{ lead.get("status") or "-" }}</strong>
+      </div>
+
+      <div>
+        <span>Origem</span>
+        {% if lead.get("comment_id") %}
+          <strong>Comentário real #{{ lead.get("comment_id") }}</strong>
+        {% else %}
+          <strong>Manual/Teste</strong>
+        {% endif %}
+      </div>
+
+      <div>
+        <span>Criado em</span>
+        <strong>{{ lead.get("created_at") or "-" }}</strong>
+      </div>
+    </div>
+
+    <div class="lead-description">
+      <h3>Descrição do problema</h3>
+      <p>{{ lead.get("problem_description") or "Sem descrição." }}</p>
+    </div>
+
+    <div class="actions detail-actions">
+      <form method="post" action="/leads/{{ lead.get('id') }}/status">
+        <input type="hidden" name="status" value="NEW" />
+        <button class="button small" type="submit">Marcar como novo</button>
+      </form>
+
+      <form method="post" action="/leads/{{ lead.get('id') }}/status">
+        <input type="hidden" name="status" value="SENT" />
+        <button class="button small success-button" type="submit">Marcar como enviado</button>
+      </form>
+
+      <form method="post" action="/leads/{{ lead.get('id') }}/status">
+        <input type="hidden" name="status" value="DISCARDED" />
+        <button class="button small danger" type="submit">Descartar</button>
+      </form>
+    </div>
+  </article>
+
+  <article class="card">
+    <h2>Atribuir advogado</h2>
+    <p>Selecione um advogado ativo para acompanhar este lead.</p>
+
+    {% if current_user.role == "ADMIN" %}
+      <form method="post" action="/leads/{{ lead.get('id') }}/assign" class="assign-form">
+        <label>
+          Advogado recomendado
+          <select name="lawyer_id" required>
+            <option value="">Selecione</option>
+
+            {% if matched_lawyers %}
+              {% for lawyer in matched_lawyers %}
+                <option value="{{ lawyer.id }}">
+                  {{ lawyer.name }} - {{ lawyer.specialty or "-" }} - {{ lawyer.phone_number }}
+                </option>
+              {% endfor %}
+            {% endif %}
+
+            {% for lawyer in active_lawyers %}
+              {% if lawyer not in matched_lawyers %}
+                <option value="{{ lawyer.id }}">
+                  {{ lawyer.name }} - {{ lawyer.specialty or "-" }} - {{ lawyer.phone_number }}
+                </option>
+              {% endif %}
+            {% endfor %}
+          </select>
+        </label>
+
+        <button class="button primary" type="submit">Atribuir advogado</button>
+      </form>
+    {% else %}
+      <p class="muted-text">Apenas administradores podem atribuir leads.</p>
+    {% endif %}
+
+    <hr />
+
+    <h3>Advogados atribuídos</h3>
+
+    {% if assignments_with_lawyers %}
+      <div class="assignment-list">
+        {% for item in assignments_with_lawyers %}
+          {% set assignment = item.assignment %}
+          {% set lawyer = item.lawyer %}
+
+          <div class="assignment-item">
+            <div>
+              <strong>{{ lawyer.name if lawyer else "Advogado não encontrado" }}</strong>
+              <span>{{ lawyer.specialty if lawyer else "-" }}</span>
+              <span>{{ lawyer.phone_number if lawyer else "-" }}</span>
+            </div>
+
+            <form method="post" action="/lead-lawyer/{{ assignment.get('id') }}/status">
+              <input type="hidden" name="lead_id" value="{{ lead.get('id') }}" />
+
+              <select name="status">
+                {% for status in lead_lawyer_statuses %}
+                  <option value="{{ status }}" {% if assignment.get("status") == status %}selected{% endif %}>
+                    {{ status }}
+                  </option>
+                {% endfor %}
+              </select>
+
+              <button class="button small" type="submit">Atualizar</button>
+            </form>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty compact-empty">
+        <p>Nenhum advogado atribuído a este lead ainda.</p>
+      </div>
+    {% endif %}
+  </article>
+</section>
+
+<section class="card timeline-card">
+  <h2>Origem no Instagram</h2>
+
+  {% if origin_comment %}
+    <div class="instagram-origin-grid">
+      <div>
+        <span>Autor do comentário</span>
+        <strong>
+          {% if origin_comment.get("author_username") %}
+            @{{ origin_comment.get("author_username") }}
+          {% else %}
+            Não informado
+          {% endif %}
+        </strong>
+      </div>
+
+      <div>
+        <span>ID externo do comentário</span>
+        <strong>{{ origin_comment.get("external_id") or "-" }}</strong>
+      </div>
+
+      <div>
+        <span>Data do comentário</span>
+        <strong>{{ origin_comment.get("published_at") or origin_comment.get("created_at") or "-" }}</strong>
+      </div>
+
+      <div>
+        <span>Status do comentário</span>
+        <strong>{{ origin_comment.get("status") or "-" }}</strong>
+      </div>
+    </div>
+
+    <div class="comment-box">
+      <h3>Comentário capturado</h3>
+      <p>{{ origin_comment.get("content") or "Comentário sem conteúdo salvo." }}</p>
+    </div>
+
+    {% if origin_post %}
+      <div class="instagram-origin-grid">
+        <div>
+          <span>Autor da publicação</span>
+          <strong>
+            {% if origin_post.get("author_username") %}
+              @{{ origin_post.get("author_username") }}
+            {% else %}
+              Não informado
+            {% endif %}
+          </strong>
+        </div>
+
+        <div>
+          <span>Plataforma</span>
+          <strong>{{ origin_post.get("platform") or "-" }}</strong>
+        </div>
+
+        <div>
+          <span>ID externo da publicação</span>
+          <strong>{{ origin_post.get("external_id") or "-" }}</strong>
+        </div>
+
+        <div>
+          <span>Data da publicação</span>
+          <strong>{{ origin_post.get("published_at") or origin_post.get("created_at") or "-" }}</strong>
+        </div>
+      </div>
+
+      {% if origin_post.get("url") %}
+        <a
+          href="{{ origin_post.get('url') }}"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="button primary"
+        >
+          Abrir publicação no Instagram
+        </a>
+      {% else %}
+        <p class="muted-text">Esta publicação não possui URL salva no banco.</p>
+      {% endif %}
+    {% else %}
+      <p class="muted-text">Comentário encontrado, mas a publicação vinculada não foi localizada.</p>
+    {% endif %}
+  {% else %}
+    <div class="empty compact-empty">
+      <p>Este lead não possui comentário de origem vinculado.</p>
+    </div>
+  {% endif %}
+</section>
+
+<section class="card timeline-card">
+  <h2>Linha do tempo</h2>
+
+  <div class="timeline">
+    <div class="timeline-item">
+      <strong>Lead criado</strong>
+      <span>{{ lead.get("created_at") or "-" }}</span>
+    </div>
+
+    {% if lead.get("comment_id") %}
+      <div class="timeline-item">
+        <strong>Origem validada</strong>
+        <span>Lead vinculado ao comentário #{{ lead.get("comment_id") }}.</span>
+      </div>
+    {% endif %}
+
+    {% if lead.get("status") == "SENT" %}
+      <div class="timeline-item">
+        <strong>WhatsApp enviado</strong>
+        <span>Lead marcado como SENT pelo fluxo de automação.</span>
+      </div>
+    {% endif %}
+
+    {% if assignments_with_lawyers %}
+      <div class="timeline-item">
+        <strong>Advogado atribuído</strong>
+        <span>Este lead já possui advogado responsável no relacionamento lead_lawyer.</span>
+      </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

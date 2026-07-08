@@ -1,0 +1,97 @@
+
+/* Login e usuários */
+.login-page {
+  min-height: 100vh;
+  background: linear-gradient(135deg, #101828, #1e293b);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.login-wrapper {
+  width: 100%;
+  max-width: 420px;
+  padding: 24px;
+}
+
+.login-card {
+  background: #ffffff;
+  border-radius: 18px;
+  padding: 32px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25);
+}
+
+.login-brand {
+  margin-bottom: 24px;
+  text-align: center;
+}
+
+.login-brand h1 {
+  margin: 0;
+  font-size: 32px;
+  color: #101828;
+}
+
+.login-brand p {
+  margin: 8px 0 0;
+  color: #64748b;
+}
+
+.login-button {
+  width: 100%;
+  margin-top: 8px;
+}
+
+.login-hint {
+  margin-top: 18px;
+  color: #64748b;
+  text-align: center;
+  font-size: 13px;
+}
+
+.alert-error {
+  background: #fee2e2;
+  color: #991b1b;
+  padding: 12px;
+  border-radius: 8px;
+  margin-bottom: 16px;
+  font-weight: 700;
+}
+
+.page-alert {
+  margin-bottom: 16px;
+}
+
+.logout-form {
+  display: inline;
+  margin: 0;
+}
+
+.logout-form button {
+  border: 0;
+  background: #ef4444;
+  color: #ffffff;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.topbar nav {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.user-chip {
+  background: #334155;
+  color: #ffffff;
+  padding: 7px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.users-form-card {
+  margin-bottom: 18px;
+}
